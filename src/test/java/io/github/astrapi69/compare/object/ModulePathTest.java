@@ -18,12 +18,16 @@
  */
 package io.github.astrapi69.compare.object;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.module.ModuleDescriptor;
+import java.lang.module.ModuleFinder;
+import java.lang.module.ModuleReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,15 +49,14 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Test that a consumer compiles against this library together with comparator-extensions, which it
  * depends on (#26): a module on the module path that requires both, and a class on the class path.
- * This library has no module descriptor, so on the module path its jar is the automatic module
- * named after the file: {@code jobj.compare} for a released jar such as
- * {@code jobj-compare-12.jar}. A snapshot jar such as {@code jobj-compare-13-SNAPSHOT.jar} gives no
- * module name at all, so the test copies the built jar to {@value #RELEASED_JAR_NAME} first.
- * comparator-extensions declares its module and exports {@code io.github.astrapi69.comparator}, so
- * a class of this library in that package makes a split package, which javac and the JVM refuse on
- * the module path. Gradle's test task hands over the built jar in the system property
- * {@value #JAR_PROPERTY} and its runtime class path in {@value #RUNTIME_CLASSPATH_PROPERTY}
- * (gradle/testing.gradle)
+ * This library has no module descriptor, so on the module path its jar is an automatic module, and
+ * its manifest names it {@value #MODULE_NAME} (#28). Without that name the file would name it:
+ * {@code jobj.compare} for a released jar such as {@code jobj-compare-12.jar}, nothing at all for a
+ * snapshot such as {@code jobj-compare-13-SNAPSHOT.jar}. comparator-extensions declares its module
+ * and exports {@code io.github.astrapi69.comparator}, so a class of this library in that package
+ * makes a split package, which javac and the JVM refuse on the module path. Gradle's test task
+ * hands over the built jar in the system property {@value #JAR_PROPERTY} and its runtime class path
+ * in {@value #RUNTIME_CLASSPATH_PROPERTY} (gradle/testing.gradle)
  */
 public class ModulePathTest
 {
@@ -70,10 +73,10 @@ public class ModulePathTest
 	private static final String RUNTIME_CLASSPATH_PROPERTY = "module.path.test.runtime.classpath";
 
 	/**
-	 * The file name the built jar is copied to, the name of a released jar without its version,
-	 * from which the automatic module name {@code jobj.compare} derives
+	 * The module name of this library, a contract with every consumer that writes it into its
+	 * {@code requires}
 	 */
-	private static final String RELEASED_JAR_NAME = "jobj-compare.jar";
+	private static final String MODULE_NAME = "io.github.astrapisixtynine.jobj.compare";
 
 	/**
 	 * A class of the consumer that uses this library and comparator-extensions
@@ -91,7 +94,7 @@ public class ModulePathTest
 	 */
 	private static final String CONSUMER_MODULE_INFO = String.join("\n", "module consumer.check",
 		"{", "	requires io.github.astrapisixtynine.comparator.extensions;",
-		"	requires jobj.compare;", "}", "");
+		"	requires " + MODULE_NAME + ";", "}", "");
 
 	/**
 	 * The result of a compilation
@@ -103,6 +106,19 @@ public class ModulePathTest
 	 *            depend on the locale
 	 */
 	record Compilation(boolean compiled, String messages) {
+	}
+
+	/**
+	 * Test that the built jar names its module itself, whatever its file is called
+	 */
+	@Test
+	public void testTheJarNamesItsModule()
+	{
+		final List<ModuleDescriptor> descriptors = ModuleFinder.of(Path.of(jar())).findAll()
+			.stream().map(ModuleReference::descriptor).toList();
+		assertEquals(List.of(MODULE_NAME),
+			descriptors.stream().map(ModuleDescriptor::name).toList());
+		assertTrue(descriptors.get(0).isAutomatic());
 	}
 
 	/**
@@ -168,14 +184,10 @@ public class ModulePathTest
 			Files.createDirectories(file.getParent());
 			files.add(Files.writeString(file, source.getValue(), StandardCharsets.UTF_8));
 		}
-		final String jar = System.getProperty(JAR_PROPERTY);
-		assertNotNull(jar, "the system property " + JAR_PROPERTY + " is not set");
 		final String runtimeClasspath = System.getProperty(RUNTIME_CLASSPATH_PROPERTY);
 		assertNotNull(runtimeClasspath,
 			"the system property " + RUNTIME_CLASSPATH_PROPERTY + " is not set");
-		final Path releasedJar = Files.copy(Path.of(jar),
-			Files.createDirectories(directory.resolve("lib")).resolve(RELEASED_JAR_NAME));
-		final String path = releasedJar + File.pathSeparator + runtimeClasspath;
+		final String path = jar() + File.pathSeparator + runtimeClasspath;
 		final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
 		assertNotNull(compiler, "no system Java compiler");
 		final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -191,6 +203,18 @@ public class ModulePathTest
 				.collect(Collectors.joining("; "));
 			return new Compilation(Boolean.TRUE.equals(compiled), messages);
 		}
+	}
+
+	/**
+	 * The path of the built jar
+	 *
+	 * @return the path Gradle's test task hands over
+	 */
+	private static String jar()
+	{
+		final String jar = System.getProperty(JAR_PROPERTY);
+		assertNotNull(jar, "the system property " + JAR_PROPERTY + " is not set");
+		return jar;
 	}
 
 }
