@@ -3,6 +3,8 @@ import java.text.SimpleDateFormat
 jar {
     manifest {
         attributes(
+                // what a consumer writes into its requires: a contract, never to change once published (#28)
+                "Automatic-Module-Name" : "io.github.astrapisixtynine.jobj.compare",
                 "Name"                  : project.name,
                 "Manifest-Version"      : project.version,
                 "Implementation-Title"  : "$groupPackage" + "." + "$rootProject.name",
