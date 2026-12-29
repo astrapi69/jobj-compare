@@ -1,9 +1,14 @@
 ## Change log
 ----------------------
 
-Version 12.1-SNAPSHOT
+Version 13-SNAPSHOT
 -------------
 
+CHANGED:
+
+- the jar names its module: `io.github.astrapisixtynine.jobj.compare`, in the manifest's
+  `Automatic-Module-Name`. Up to 12 the name came from the file and was `jobj.compare`, and a snapshot jar had
+  none. A consumer with a `module-info.java` changes its `requires jobj.compare` to the new name (#28)
 
 Version 12
 -------------
