@@ -6,6 +6,9 @@ Version 13-SNAPSHOT
 
 CHANGED:
 
+- update of gradle to new version 9.9.4
+- update of gradle plugins: grgit to version 5.3.4, version-catalog-update to 1.1.3; versions keeps its version 0.67.0 under its new id
+  'io.github.ben-manes.versions'
 - the jar names its module: `io.github.astrapisixtynine.jobj.compare`, in the manifest's
   `Automatic-Module-Name`. Up to 12 the name came from the file and was `jobj.compare`, and a snapshot jar had
   none. A consumer with a `module-info.java` changes its `requires jobj.compare` to the new name (#28)
